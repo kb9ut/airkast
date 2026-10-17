@@ -45,7 +45,7 @@ class FavoriteSyncTest {
         }
     }
 
-    private val repo = FavoriteRepository(MapStorage()).also { it.add("TBS", "アフター6") }
+    private val repo = FavoriteRepository(MapStorage()) { 0L }.also { it.add("TBS", "アフター6") }
 
     private fun sync(
         guides: GuideSource,
@@ -100,6 +100,40 @@ class FavoriteSyncTest {
         val file = File("TBS_アフター6_20260124220000_20260124230000.m4a")
 
         sync(guides, downloader, downloaded = listOf(file)).run()
+
+        assertTrue(downloader.downloaded.isEmpty())
+    }
+
+    @Test
+    fun doesNotDownloadAgainAfterTheUserDeletedTheFile() = runBlocking {
+        val guides = FakeGuides { _, date -> if (date == "20260124") listOf(prog()) else emptyList() }
+        val downloader = FakeDownloader()
+
+        sync(guides, downloader).run() // 1 回目: ダウンロードされる
+        sync(guides, downloader, downloaded = emptyList()).run() // ファイルが消された後の 2 回目
+
+        assertEquals(listOf(prog()), downloader.downloaded)
+    }
+
+    @Test
+    fun doesNotDownloadAgainAfterAnEpisodeSavedByOthersWasDeleted() = runBlocking {
+        val guides = FakeGuides { _, date -> if (date == "20260124") listOf(prog()) else emptyList() }
+        val downloader = FakeDownloader()
+        val file = File("TBS_アフター6_20260124220000_20260124230000.m4a")
+
+        sync(guides, downloader, downloaded = listOf(file)).run()
+        sync(guides, downloader, downloaded = emptyList()).run()
+
+        assertTrue(downloader.downloaded.isEmpty())
+    }
+
+    @Test
+    fun skipsEpisodesThatEndedBeforeTheFavoriteWasAdded() = runBlocking {
+        val guides = FakeGuides { _, date -> if (date == "20260124") listOf(prog()) else emptyList() }
+        val downloader = FakeDownloader()
+        val lateRepo = FavoriteRepository(MapStorage()) { now }.also { it.add("TBS", "アフター6") }
+
+        FavoriteSync(lateRepo, guides, downloader, { emptyList() }, { true }, {}, { now }).run()
 
         assertTrue(downloader.downloaded.isEmpty())
     }

@@ -12,11 +12,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 open class AirkastApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        val favorites = FavoriteRepository(PrefsTextStorage(this))
+        // 旧バージョンで登録したお気に入りは、これ以前に終わった回を自動DL しないよう起点を記録する
+        favorites.stampLegacyAutoDownloadSince()
         // 自動DL が ON のお気に入りがあれば定期同期を登録、無ければ解除する
-        FavoriteSyncScheduler.update(
-            this,
-            FavoriteRepository(PrefsTextStorage(this)).hasAutoDownload(),
-        )
+        FavoriteSyncScheduler.update(this, favorites.hasAutoDownload())
     }
 
     val airkastClient: AirkastClient by lazy {

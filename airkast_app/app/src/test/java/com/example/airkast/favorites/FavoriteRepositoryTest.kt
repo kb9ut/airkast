@@ -15,7 +15,8 @@ class FavoriteRepositoryTest {
     }
 
     private val storage = MapStorage()
-    private val repo = FavoriteRepository(storage)
+    private var clock = 1_000L
+    private val repo = FavoriteRepository(storage) { clock }
 
     @Test
     fun startsEmpty() {
@@ -29,7 +30,7 @@ class FavoriteRepositoryTest {
 
         val reloaded = FavoriteRepository(storage).favorites()
 
-        assertEquals(listOf(Favorite("TBS", "アフター6", autoDownload = true)), reloaded)
+        assertEquals(listOf(Favorite("TBS", "アフター6", autoDownload = true, autoDownloadSince = 1_000L)), reloaded)
     }
 
     @Test
@@ -127,5 +128,48 @@ class FavoriteRepositoryTest {
         val fresh = FavoriteRepository(shared)
         assertEquals(200, fresh.favorites().size)
         assertEquals(200, fresh.failures().size)
+    }
+
+    @Test
+    fun addingStampsWhenAutoDownloadStarted() {
+        clock = 5_000L
+        repo.add("TBS", "A")
+
+        assertEquals(5_000L, repo.favorites().single().autoDownloadSince)
+    }
+
+    @Test
+    fun turningAutoDownloadBackOnRestampsIt_butOffAndOtherEditsDoNot() {
+        repo.add("TBS", "A")
+        clock = 9_000L
+        repo.setAutoDownload("TBS", "A", false)
+        assertEquals(1_000L, repo.favorites().single().autoDownloadSince)
+
+        clock = 12_000L
+        repo.setAutoDownload("TBS", "A", true)
+        assertEquals(12_000L, repo.favorites().single().autoDownloadSince)
+    }
+
+    @Test
+    fun legacyRowsWithoutTimestampAreStampedOnMigration() {
+        storage.write("favorites", "TBS\tOld\t1\nTBS\tOff\t0")
+        assertEquals(listOf(0L, 0L), repo.favorites().map { it.autoDownloadSince })
+
+        clock = 7_000L
+        repo.stampLegacyAutoDownloadSince()
+
+        assertEquals(listOf(7_000L, 0L), repo.favorites().map { it.autoDownloadSince })
+    }
+
+    @Test
+    fun remembersHandledEpisodes() {
+        repo.markHandled("TBS:20260124220000")
+        repo.markHandled("TBS:20260124220000")
+        repo.markHandled("QRR:20260124220000")
+
+        assertEquals(
+            setOf("TBS:20260124220000", "QRR:20260124220000"),
+            FavoriteRepository(storage).handled(),
+        )
     }
 }

@@ -77,8 +77,12 @@ class FavoriteSync(
             if (succeeded == 0) stationsFailed++
         }
 
-        val candidates = FavoriteMatcher
-            .findNewEpisodes(favorites, programs, nowMs, downloadedFiles(), repository.failures())
+        val files = downloadedFiles()
+        val (saved, candidates) = FavoriteMatcher
+            .findNewEpisodes(favorites, programs, nowMs, emptyList(), repository.failures(), repository.handled())
+            .partition { isProgramDownloaded(files, it) }
+        // 手動などですでに保存されている回も「取得済み」と記録し、後でファイルが削除されても再取得しない
+        saved.forEach { repository.markHandled(it.episodeKey) }
 
         val downloaded = mutableListOf<AirkastProgram>()
         val failed = mutableListOf<AirkastProgram>()
@@ -90,13 +94,18 @@ class FavoriteSync(
             if (!claim(program)) continue
             try {
                 // 予約を取るまでの間に別の処理が保存を終えているかもしれないので、予約後に再確認する
-                if (isProgramDownloaded(downloadedFiles(), program)) continue
+                if (isProgramDownloaded(downloadedFiles(), program)) {
+                    // 他の処理が保存した回も「取得済み」と記録し、後で削除されても再取得しない
+                    repository.markHandled(program.episodeKey)
+                    continue
+                }
                 // 試行は開始前に数える。中断(キャンセル/プロセス終了)された試行も MAX_ATTEMPTS に含め、
                 // 長すぎる回が古い順の先頭で毎回後続をブロックし続けないようにする
                 repository.recordFailure(program.episodeKey)
                 try {
                     downloader.download(program) { onProgress(program, it) }
                     repository.clearFailure(program.episodeKey)
+                    repository.markHandled(program.episodeKey)
                     downloaded += program
                 } catch (e: CancellationException) {
                     throw e

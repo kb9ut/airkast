@@ -28,7 +28,8 @@ class FavoriteMatcherTest {
         favorites: List<Favorite> = listOf(fav),
         downloaded: List<File> = emptyList(),
         failures: Map<String, Int> = emptyMap(),
-    ) = FavoriteMatcher.findNewEpisodes(favorites, programs, now, downloaded, failures)
+        handled: Set<String> = emptySet(),
+    ) = FavoriteMatcher.findNewEpisodes(favorites, programs, now, downloaded, failures, handled)
 
     @Test
     fun matchesByStationAndTitle() {
@@ -118,5 +119,23 @@ class FavoriteMatcherTest {
         val result = find(listOf(prog(start = "", end = "")))
 
         assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun skipsEpisodeThatWasAlreadyHandled_evenIfTheFileWasDeleted() {
+        val result = find(listOf(prog()), handled = setOf("TBS:20260124220000"))
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun skipsEpisodeThatEndedBeforeAutoDownloadWasEnabled() {
+        val enabledAt = ts("20260125100000")
+        val before = prog(start = "20260125080000", end = "20260125090000")
+        val after = prog(start = "20260125094000", end = "20260125104000") // 有効化の時点で放送中だった回
+
+        val result = find(listOf(before, after), listOf(fav.copy(autoDownloadSince = enabledAt)))
+
+        assertEquals(listOf(after), result)
     }
 }

@@ -11,6 +11,11 @@ data class Favorite(
     val stationId: String,
     val title: String,
     val autoDownload: Boolean = true,
+    /**
+     * 自動DL を有効にした時刻(エポックミリ秒)。この時刻より前に放送を終えた回は自動DL しない
+     * (登録前にすでに聴いた回を落とさないため)。0 は制限なし(旧形式で保存された行)。
+     */
+    val autoDownloadSince: Long = 0L,
 ) {
     /** 照合用の正規化済み番組名 */
     val key: String get() = normalizeProgramTitle(title)
