@@ -6,11 +6,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class PlayerServiceLogicTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     // --- toUserMessage ---
 
@@ -83,5 +89,34 @@ class PlayerServiceLogicTest {
         assertFalse(PlayerService.shouldSavePosition(0L, 1_000L))
         assertFalse(PlayerService.shouldSavePosition(1_000L, 0L))
         assertFalse(PlayerService.shouldSavePosition(1_000L, C.TIME_UNSET))
+    }
+
+    // --- nextFileToPlay ---
+
+    private fun downloaded(name: String, lastModified: Long): File =
+        tempFolder.newFile(name).apply { setLastModified(lastModified) }
+
+    @Test
+    fun nextFileToPlay_returnsNextWhenContinuousIsOn() {
+        val a = downloaded("a.m4a", 1_000_000)
+        val b = downloaded("b.m4a", 2_000_000)
+
+        assertEquals(b, PlayerService.nextFileToPlay(true, a.path, listOf(a, b)))
+    }
+
+    @Test
+    fun nextFileToPlay_returnsNullWhenContinuousIsOff() {
+        val a = downloaded("a.m4a", 1_000_000)
+        val b = downloaded("b.m4a", 2_000_000)
+
+        assertNull(PlayerService.nextFileToPlay(false, a.path, listOf(a, b)))
+    }
+
+    @Test
+    fun nextFileToPlay_returnsNullForStreaming() {
+        val a = downloaded("a.m4a", 1_000_000)
+        val b = downloaded("b.m4a", 2_000_000)
+
+        assertNull(PlayerService.nextFileToPlay(true, null, listOf(a, b)))
     }
 }

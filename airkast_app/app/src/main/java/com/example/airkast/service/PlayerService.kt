@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -38,6 +39,9 @@ import com.example.airkast.AirkastApplication
 import com.example.airkast.AirkastProgram
 import com.example.airkast.MainActivity
 import com.example.airkast.PlaybackPositionManager
+import com.example.airkast.PlaybackSettings
+import com.example.airkast.nextDownloadedFile
+import com.example.airkast.programForDownloadedFile
 import com.example.airkast.getParcelableCompat
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -64,6 +68,7 @@ class PlayerService : MediaLibraryService() {
     private var player: ExoPlayer? = null
 
     private lateinit var positionManager: PlaybackPositionManager
+    private lateinit var playbackSettings: PlaybackSettings
 
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
@@ -123,14 +128,25 @@ class PlayerService : MediaLibraryService() {
         /** 位置と長さがともに有効なときだけ再生位置を保存する。 */
         internal fun shouldSavePosition(positionMs: Long, durationMs: Long): Boolean =
             positionMs > 0 && durationMs > 0
+
+        /**
+         * 再生し終えたときに続けて再生するファイル。連続再生が OFF のときと、
+         * ストリーミング再生 ([currentFilePath] が null) のときは null。
+         */
+        internal fun nextFileToPlay(continuousPlay: Boolean, currentFilePath: String?, files: List<File>): File? {
+            if (!continuousPlay || currentFilePath == null) return null
+            return nextDownloadedFile(files, File(currentFilePath))
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
         positionManager = (application as AirkastApplication).playbackPositionManager
+        playbackSettings = PlaybackSettings(this)
         downloadCache = createStreamCache()
 
         val exoPlayer = createPlayer()
+        exoPlayer.setPlaybackSpeed(playbackSettings.playbackSpeed)
         exoPlayer.addListener(createPlayerListener())
         player = exoPlayer
 
@@ -188,6 +204,7 @@ class PlayerService : MediaLibraryService() {
                     // 再生完了時は位置をクリア
                     currentMediaId?.let { positionManager.clearPosition(it) }
                     stopPositionSaveJob()
+                    playNextIfContinuous()
                 }
                 Player.STATE_READY -> {
                     if (player?.playWhenReady == true) {
@@ -210,10 +227,29 @@ class PlayerService : MediaLibraryService() {
             }
         }
 
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            playbackSettings.playbackSpeed = playbackParameters.speed
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             Log.e(TAG, "Player error: ${error.message}", error)
             emitMessage(toUserMessage(error.message, error.cause))
         }
+    }
+
+    /**
+     * 連続再生が ON なら、今の回の次にダウンロードした回を再生する。
+     * 他のアプリに一時停止させられたときは STATE_ENDED にならないので、ここは呼ばれない。
+     */
+    private fun playNextIfContinuous() {
+        val files = getExternalFilesDir("downloads")
+            ?.listFiles { _, name -> name.endsWith(".m4a") }
+            ?.toList()
+            ?: return
+        val next = nextFileToPlay(playbackSettings.continuousPlay, currentFilePath, files) ?: return
+        Log.d(TAG, "continuous play: next=${next.name}")
+        // リスナーの中でメディアを差し替えないよう、次のループで再生する
+        serviceScope.launch { playFile(next.absolutePath, programForDownloadedFile(next)) }
     }
 
     private fun emitMessage(message: String) {
