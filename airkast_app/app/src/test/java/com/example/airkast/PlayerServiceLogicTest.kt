@@ -101,7 +101,7 @@ class PlayerServiceLogicTest {
         val a = downloaded("a.m4a", 1_000_000)
         val b = downloaded("b.m4a", 2_000_000)
 
-        assertEquals(b, PlayerService.nextFileToPlay(true, a.path, listOf(a, b)))
+        assertEquals(b, PlayerService.nextFileToPlay(true, true, a.path, listOf(a, b)))
     }
 
     @Test
@@ -109,7 +109,7 @@ class PlayerServiceLogicTest {
         val a = downloaded("a.m4a", 1_000_000)
         val b = downloaded("b.m4a", 2_000_000)
 
-        assertNull(PlayerService.nextFileToPlay(false, a.path, listOf(a, b)))
+        assertNull(PlayerService.nextFileToPlay(false, true, a.path, listOf(a, b)))
     }
 
     @Test
@@ -117,6 +117,26 @@ class PlayerServiceLogicTest {
         val a = downloaded("a.m4a", 1_000_000)
         val b = downloaded("b.m4a", 2_000_000)
 
-        assertNull(PlayerService.nextFileToPlay(true, null, listOf(a, b)))
+        assertNull(PlayerService.nextFileToPlay(true, true, null, listOf(a, b)))
+    }
+
+    @Test
+    fun nextFileToPlay_returnsNullWhenEndedWhilePaused() {
+        // 一時停止中に末尾までシークして終わった場合は、次の回を勝手に鳴らさない
+        val a = downloaded("a.m4a", 1_000_000)
+        val b = downloaded("b.m4a", 2_000_000)
+
+        assertNull(PlayerService.nextFileToPlay(true, false, a.path, listOf(a, b)))
+    }
+
+    // --- positionKey ---
+
+    @Test
+    fun positionKey_isTheFileNameWhicheverTabStartedPlayback() {
+        // お気に入りタブ(番組ID)とダウンロード画面・連続再生(ファイル名)で同じ位置を使う
+        assertEquals(
+            "TBS_アフター6_20260124220000_20260124230000.m4a",
+            PlayerService.positionKey("/data/downloads/TBS_アフター6_20260124220000_20260124230000.m4a"),
+        )
     }
 }

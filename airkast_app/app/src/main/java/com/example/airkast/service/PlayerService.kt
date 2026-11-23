@@ -130,13 +130,26 @@ class PlayerService : MediaLibraryService() {
             positionMs > 0 && durationMs > 0
 
         /**
-         * 再生し終えたときに続けて再生するファイル。連続再生が OFF のときと、
-         * ストリーミング再生 ([currentFilePath] が null) のときは null。
+         * 再生し終えたときに続けて再生するファイル。連続再生が OFF のとき、
+         * 一時停止中に末尾までシークして終わったとき ([playWhenReady] が false。
+         * ここで鳴らすと他アプリの音声を止めてしまう)、ストリーミング再生
+         * ([currentFilePath] が null) のときは null。
          */
-        internal fun nextFileToPlay(continuousPlay: Boolean, currentFilePath: String?, files: List<File>): File? {
-            if (!continuousPlay || currentFilePath == null) return null
+        internal fun nextFileToPlay(
+            continuousPlay: Boolean,
+            playWhenReady: Boolean,
+            currentFilePath: String?,
+            files: List<File>,
+        ): File? {
+            if (!continuousPlay || !playWhenReady || currentFilePath == null) return null
             return nextDownloadedFile(files, File(currentFilePath))
         }
+
+        /**
+         * ダウンロード済みファイルの再生位置を保存するキー。どの画面から再生を始めても
+         * (お気に入りタブは番組ID、ダウンロード画面と連続再生はファイル名を渡す) 同じ位置を使う。
+         */
+        internal fun positionKey(filePath: String): String = File(filePath).name
     }
 
     override fun onCreate() {
@@ -246,7 +259,12 @@ class PlayerService : MediaLibraryService() {
             ?.listFiles { _, name -> name.endsWith(".m4a") }
             ?.toList()
             ?: return
-        val next = nextFileToPlay(playbackSettings.continuousPlay, currentFilePath, files) ?: return
+        val next = nextFileToPlay(
+            continuousPlay = playbackSettings.continuousPlay,
+            playWhenReady = player?.playWhenReady == true,
+            currentFilePath = currentFilePath,
+            files = files,
+        ) ?: return
         Log.d(TAG, "continuous play: next=${next.name}")
         // リスナーの中でメディアを差し替えないよう、次のループで再生する
         serviceScope.launch { playFile(next.absolutePath, programForDownloadedFile(next)) }
@@ -545,7 +563,8 @@ class PlayerService : MediaLibraryService() {
         }
 
         // 現在のメディアIDとファイルパスを更新
-        currentMediaId = program.id
+        val key = positionKey(filePath)
+        currentMediaId = key
         currentFilePath = filePath
         programDurationMs = program.durationMs
         Log.d(TAG, "playFile: programDurationMs=$programDurationMs")
@@ -558,14 +577,14 @@ class PlayerService : MediaLibraryService() {
             .build()
 
         val mediaItem = MediaItem.Builder()
-            .setMediaId(program.id)
+            .setMediaId(key)
             .setUri(Uri.fromFile(file).toString())
             .setMimeType("audio/aac")
             .setMediaMetadata(mediaMetadata)
             .build()
 
         // 保存された再生位置を取得
-        val savedPosition = positionManager.getPosition(program.id)
+        val savedPosition = positionManager.getPosition(key)
 
         player?.apply {
             setMediaItem(mediaItem)
