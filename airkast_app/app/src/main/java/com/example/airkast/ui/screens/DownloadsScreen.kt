@@ -32,6 +32,7 @@ import com.example.airkast.AirkastProgram
 import com.example.airkast.MainViewModel
 import com.example.airkast.R
 import com.example.airkast.UiState
+import com.example.airkast.programForDownloadedFile
 import com.example.airkast.service.HlsDownloadService
 import com.example.airkast.ui.components.DownloadProgressCard
 import com.example.airkast.ui.components.DownloadedFileRow
@@ -39,7 +40,6 @@ import com.example.airkast.ui.components.StateMessage
 import com.example.airkast.ui.theme.MinTouchTarget
 import com.example.airkast.ui.theme.Spacing
 import com.example.airkast.ui.theme.groupedItemShape
-import java.io.File
 
 /** ダウンロード画面。進行中カード + ダウンロード済みリスト。 */
 @Composable
@@ -127,7 +127,7 @@ fun DownloadsScreen(
                     title = title,
                     subInfo = subInfo,
                     shape = groupedItemShape(index, downloadedFiles.size),
-                    onPlayClick = { viewModel.onPlayFile(file, programForFile(file, programMap)) },
+                    onPlayClick = { viewModel.onPlayFile(file, programForDownloadedFile(file, programMap)) },
                     onDeleteClick = { viewModel.onDeleteFile(file) },
                 )
             }
@@ -162,43 +162,4 @@ private fun downloadedFileSubInfo(parsed: HlsDownloadService.Companion.ParsedFil
     val s = parsed.startTime
     val dateStr = "${s.substring(4, 6)}/${s.substring(6, 8)} ${s.substring(8, 10)}:${s.substring(10, 12)}"
     return if (parsed.stationId.isNotEmpty()) "${parsed.stationId}  ·  $dateStr" else dateStr
-}
-
-/** ダウンロード済みファイルから再生用の [AirkastProgram] を組み立てる(従来ロジックそのまま)。 */
-private fun programForFile(file: File, programMap: Map<String, AirkastProgram>): AirkastProgram {
-    val fileName = file.name
-    val parsed = HlsDownloadService.parseFileName(fileName)
-
-    return if (parsed != null && parsed.startTime.isNotEmpty()) {
-        val s = parsed.startTime
-        val e = parsed.endTime
-        val hour = if (s.length >= 10) s.substring(8, 10) else ""
-        val minute = if (s.length >= 12) s.substring(10, 12) else ""
-        val endHour = if (e.length >= 10) e.substring(8, 10) else ""
-        val endMinute = if (e.length >= 12) e.substring(10, 12) else ""
-
-        AirkastProgram(
-            id = fileName,
-            stationId = parsed.stationId,
-            title = parsed.title,
-            description = "",
-            performer = "${parsed.stationId} | ${s.substring(4, 6)}/${s.substring(6, 8)} | $hour:$minute - $endHour:$endMinute",
-            startTime = parsed.startTime,
-            endTime = parsed.endTime,
-            imageUrl = null,
-        )
-    } else {
-        val programId = fileName.substringBefore("_")
-        val titlePart = fileName.substringAfter("_").substringBeforeLast(".")
-        programMap[programId] ?: AirkastProgram(
-            id = programId,
-            stationId = "",
-            title = titlePart,
-            description = "",
-            performer = "",
-            startTime = "",
-            endTime = "",
-            imageUrl = null,
-        )
-    }
 }
