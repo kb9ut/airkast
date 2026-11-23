@@ -31,6 +31,7 @@ cd airkast_app
 - **番組表:** 放送局を選択 → 過去7日間から日付を選択 → 時間帯フィルター (早朝 5-9 / 昼 9-17 / 夜 17-24 / 深夜 24-29)。アプリを開いたまま日付が変わった場合は日付リストを更新する (`MainViewModel.refreshDateIfChanged`)。選択した放送局・時間帯は `SharedPreferences` に保存される。
 - **ダウンロード:** 放送終了済みの番組のみ。`HlsDownloadService` (Foreground Service, `dataSync`) が実行し、通知に進捗を表示。同時実行は最大3件。分割サイズ (15秒 / 60秒(既定) / 5分 / 一括) を選べる。
 - **再生:** `PlayerService` (MediaLibraryService + ExoPlayer) でダウンロード済みファイルを再生。倍速 (0.5x〜2.0x)、スキップ (戻し: 60秒 / 30秒 / 15秒、送り: 60秒 / 2分 / 3分)、再生位置の自動保存・復元。ストリーミング再生 (`MainViewModel.playStream` → `PlayerCommands.PLAY_STREAM`) の実装もある。
+- **連続再生:** ダウンロード済みファイルの再生が終わると(`STATE_ENDED`)、`PlayerService` がダウンロードフォルダを見直し、次にダウンロードした回(`lastModified` の古い順で直後、同時刻はファイル名順。画面では1つ上)を再生する。最も新しい回で止まり、他のアプリの音声には触れない。他アプリに一時停止させられた場合は終わった扱いにならないので進まない。ON/OFF(既定 ON)は展開プレーヤーのトグルで切り替え、倍速とともに `PlaybackSettings` に保存する(倍速はサービスの作り直し後も引き継ぐ)。
 - **お気に入り:** 番組を探すの★で番組(局 + 正規化した番組名)を登録。自動DL が ON のお気に入りは、WorkManager の定期同期(6時間ごと、非従量課金回線・バッテリー低下でないとき)と、★追加/スイッチ ON 直後の 1 回同期で、新しい回を自動ダウンロードする。対象は自動DL を有効にした時刻より後に放送を終える回だけで(登録前に聴いた回は落とさない)、自動DL した回・すでに保存されていた回は `handled` として記録し、ユーザーが削除しても再ダウンロードしない。お気に入りタブで各番組の最新回を再生/ダウンロードできる。
 - **削除:** ダウンロード画面から個別に削除。
 
@@ -50,6 +51,8 @@ MVVM。`airkast_app/app/src/main/java/com/example/airkast/` 以下:
 | `ApiException.kt` | API系エラーの sealed クラス階層 |
 | `HlsDownloader.kt` | HLSのプレイリスト解析・セグメント取得・M4Aへのmuxing |
 | `PlaybackPositionManager.kt` | 番組ごとの再生位置を `SharedPreferences` に保存・復元 |
+| `PlaybackSettings.kt` | 連続再生の ON/OFF と倍速の保存。`MainViewModel` と `PlayerService` が同じ `SharedPreferences` (`airkast_prefs`) を読む |
+| `DownloadedEpisodes.kt` | 連続再生の次の回の判定 (`nextDownloadedFile`) と、ファイル名から再生用の `AirkastProgram` を組み立てる処理 (`programForDownloadedFile`) |
 | `ParcelableCompat.kt` | API 33 前後の `getParcelable` 差異を吸収する拡張関数 |
 | `DownloadRegistry.kt` | 回(`局ID:開始時刻`)ごとの「取得中」予約のプロセス全体のレジストリ。手動ダウンロード・`HlsDownloadService`・`FavoriteSync` が同じファイルへ同時に書き込まないようにする。`claimed` を UI も読む |
 | `favorites/` | お気に入りと自動ダウンロード。`FavoritesViewModel`(★・自動DL の操作、最新回の取得)、`FavoriteRepository`(保存)、`FavoriteMatcher`・`LatestEpisode.kt`(新しい回の判定)、`FavoriteSync`(同期の手順)、`FavoriteSyncWorker`(WorkManager の Worker)、`FavoriteSyncScheduler` / `FavoriteSyncControl`(定期・1 回だけの同期の登録)、`FavoriteIntents.kt`(通知タップでお気に入りタブを開く) |
@@ -111,6 +114,7 @@ Headers: X-Radiko-Authtoken: {token}
 - お気に入り: 最新回が直近7日間の範囲より古い番組は「最新回なし」になる(範囲外の回はダウンロードに失敗する)。
 - お気に入り: タブのプルして更新は取得の完了を待たないため、読み込み中の表示が出ない。起動・タブを開くたびに、局ごとに8日分の番組表を取得し直す。
 - 認証トークンの有効期限切れ時の再認証は未実装。
+- 連続再生: 並び順は M4A への変換が終わった時刻なので、まとめてダウンロードすると変換が早く終わった回(短い番組など)が先に並ぶ。他アプリの割り込み時に進まないことは実機で未確認。
 - 複数ダウンロードの優先度管理は未実装 (同時実行数の上限のみ)。
 - `HlsDownloadService` / `PlayerService` は、切り出した純粋なロジック(状態の整理・通知文言・エラーメッセージ・再生位置の保存条件など)と、Robolectric による生成・破棄の確認までは単体テスト済み。実際のダウンロード実行・再生・通知まで含む Service 全体の動作は未テスト。
 
