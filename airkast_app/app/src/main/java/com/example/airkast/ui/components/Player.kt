@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -100,6 +101,7 @@ fun PlayerOverlay(
     val position by viewModel.playbackPosition.collectAsState()
     val duration by viewModel.playbackDuration.collectAsState()
     val speed by viewModel.playbackSpeed.collectAsState()
+    val continuousPlay by viewModel.continuousPlay.collectAsState()
 
     val visible = mediaMetadata != null || duration != 0L
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -172,6 +174,7 @@ fun PlayerOverlay(
                             position = position,
                             duration = duration,
                             speed = speed,
+                            continuousPlay = continuousPlay,
                         )
                     }
                 }
@@ -291,6 +294,7 @@ private fun ExpandedControls(
     position: Long,
     duration: Long,
     speed: Float,
+    continuousPlay: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -345,7 +349,7 @@ private fun ExpandedControls(
 
         Spacer(Modifier.height(Spacing.s))
 
-        // 再生/一時停止(中央)と再生速度(左)
+        // 再生/一時停止(中央)、再生速度(左)、連続再生(右)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -354,7 +358,9 @@ private fun ExpandedControls(
                 SpeedSelector(speed = speed, onSpeedSelected = { viewModel.setPlaybackSpeed(it) })
             }
             PlayPauseButton(isPlaying = isPlaying, onClick = { viewModel.playPause() }, size = 72.dp)
-            Spacer(Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                ContinuousPlayToggle(enabled = continuousPlay, onChange = { viewModel.setContinuousPlay(it) })
+            }
         }
 
         Spacer(Modifier.height(Spacing.m))
@@ -453,6 +459,41 @@ private fun SpeedSelector(
                     },
                 )
             }
+        }
+    }
+}
+
+/** 連続再生の ON/OFF。倍速ボタンと同じピル形で、ON のときだけ色を付ける。 */
+@Composable
+private fun ContinuousPlayToggle(
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(R.string.player_continuous)
+    val state = stringResource(if (enabled) R.string.player_on else R.string.player_off)
+
+    Surface(
+        checked = enabled,
+        onCheckedChange = onChange,
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .semantics { stateDescription = state },
+        shape = PillShape,
+        color = if (enabled) colors.secondaryContainer else colors.surfaceContainerLow,
+        contentColor = if (enabled) colors.onSecondaryContainer else colors.onSurfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(Spacing.s))
+            Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

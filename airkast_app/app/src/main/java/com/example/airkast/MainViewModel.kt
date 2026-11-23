@@ -104,6 +104,11 @@ open class MainViewModel(
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
+    // 連続再生の ON/OFF。PlayerService も同じ設定を読み、1回終わるたびに次へ進むか決める
+    private val playbackSettings = PlaybackSettings(getApplication<Application>())
+    private val _continuousPlay = MutableStateFlow(playbackSettings.continuousPlay)
+    val continuousPlay: StateFlow<Boolean> = _continuousPlay.asStateFlow()
+
     private val _mediaMetadata = MutableStateFlow<MediaMetadata?>(null)
     val mediaMetadata: StateFlow<MediaMetadata?> = _mediaMetadata.asStateFlow()
 
@@ -354,6 +359,11 @@ open class MainViewModel(
         val controller = mediaController ?: return
         Log.d(TAG, "seekTo: position=${position}ms")
         controller.seekTo(position)
+    }
+
+    fun setContinuousPlay(enabled: Boolean) {
+        playbackSettings.continuousPlay = enabled
+        _continuousPlay.value = enabled
     }
 
     fun setPlaybackSpeed(speed: Float) {

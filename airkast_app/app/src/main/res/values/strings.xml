@@ -75,6 +75,9 @@
     <string name="player_skip_forward">%1$d秒進む</string>
     <string name="player_speed">再生速度</string>
     <string name="player_speed_value">%1$sx</string>
+    <string name="player_continuous">連続再生</string>
+    <string name="player_on">オン</string>
+    <string name="player_off">オフ</string>
 
     <!-- ダイアログ -->
     <string name="dialog_close">閉じる</string>
