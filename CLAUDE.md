@@ -8,7 +8,7 @@ AIエージェントと開発者の共通の指示書・仕様書は、このフ
 - 対象は **Androidアプリ (`airkast_app/`) のみ**。iOS版・Web版は削除済みで、復活の予定はない。
 - ドキュメントとUI文言は日本語。コミットメッセージは conventional style (`feat:` / `fix:` / `refactor:` / `docs:` / `chore:` / `test:` / `redesign:`)。
 - 認証は radiko の **PC版 (html5)** 方式。radiko はIPアドレスで位置を判定するため、**日本国内のネットワーク**から利用する。
-- main へ直接 push する運用(個人プロジェクト)。
+- main への変更はブランチを切って PR で行う(個人プロジェクト)。ルールセット `protect-main` により、main へ直接 push はできない。
 
 ## コマンド
 
