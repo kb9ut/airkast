@@ -8,7 +8,7 @@ AIエージェントと開発者の共通の指示書・仕様書は、このフ
 - 対象は **Androidアプリ (`airkast_app/`) のみ**。iOS版・Web版は削除済みで、復活の予定はない。
 - ドキュメントとUI文言は日本語。コミットメッセージは conventional style (`feat:` / `fix:` / `refactor:` / `docs:` / `chore:` / `test:` / `redesign:`)。
 - 認証は radiko の **PC版 (html5)** 方式。radiko はIPアドレスで位置を判定するため、**日本国内のネットワーク**から利用する。
-- main へ直接 push する運用(個人プロジェクト)。
+- main への変更はブランチを切って PR で行う(個人プロジェクト)。ルールセット `protect-main` により、main へ直接 push はできない。
 
 ## コマンド
 
@@ -24,10 +24,17 @@ cd airkast_app
 - テストは **JUnit4 で統一**。`useJUnitPlatform()` を有効にすると JUnit4 のテストが実行されなくなるので、有効にしない。
 - 主な依存: Compose BOM `2025.06.00` (Material3 1.3.x)、Ktor Client (Android エンジン)、Kotlin Coroutines、AndroidX Lifecycle/ViewModel、Media3 (ExoPlayer / HLS / Session)、play-services-oss-licenses。
 
+## 作業の進め方
+
+- テストは変更した範囲のものを1回実行し、最後に `testDebugUnitTest` 全体を1回実行する。
+- ベンチマーク、変更前後の比較、成功済みテストの再実行は、頼まれたときだけ行う。
+- 頼まれたことだけを行う。ほかに直したほうがよい点に気づいたら、手を付けずに最後に一覧で伝える。
+- 再現しにくい不具合や、保存データの移行のようなリスクの高い変更では、必要なだけ確認してよい。
+
 ## 機能
 
-- **UI:** Jetpack Compose + Material3。システム設定に追従するライト/ダーク、Android 12+ は Dynamic Color。ナビゲーションは「お気に入り」「番組を探す」「ダウンロード」の3つ。トップバーのメニューからエリア変更・ダウンロード分割サイズ設定・ライセンス表示を行う。デザインの方針は [`airkast_app/DESIGN.md`](airkast_app/DESIGN.md)。
-- **認証・エリア:** 起動時にPC版認証を実行し、IPアドレスからエリアを自動判定する。エリアの手動変更機能は無い(旧 `AreaSelectionDialog` は削除済み)。
+- **UI:** Jetpack Compose + Material3。システム設定に追従するライト/ダーク、Android 12+ は Dynamic Color。ナビゲーションは「お気に入り」「番組を探す」「ダウンロード」の3つ。トップバーのメニューからダウンロード分割サイズ設定・ライセンス表示を行う。デザインの方針は [`airkast_app/DESIGN.md`](airkast_app/DESIGN.md)。
+- **認証・エリア:** 起動時にPC版認証を実行し、IPアドレスからエリアを自動判定する。エリアの手動変更機能は無い。
 - **番組表:** 放送局を選択 → 過去7日間から日付を選択 → 時間帯フィルター (早朝 5-9 / 昼 9-17 / 夜 17-24 / 深夜 24-29)。アプリを開いたまま日付が変わった場合は日付リストを更新する (`MainViewModel.refreshDateIfChanged`)。選択した放送局・時間帯は `SharedPreferences` に保存される。
 - **ダウンロード:** 放送終了済みの番組のみ。`HlsDownloadService` (Foreground Service, `dataSync`) が実行し、通知に進捗を表示。同時実行は最大3件。分割サイズ (15秒 / 60秒(既定) / 5分 / 一括) を選べる。
 - **再生:** `PlayerService` (MediaLibraryService + ExoPlayer) でダウンロード済みファイルを再生。倍速 (0.5x〜2.0x)、スキップ (戻し: 60秒 / 30秒 / 15秒、送り: 60秒 / 2分 / 3分)、再生位置の自動保存・復元。ストリーミング再生 (`MainViewModel.playStream` → `PlayerCommands.PLAY_STREAM`) の実装もある。
@@ -49,6 +56,7 @@ MVVM。`airkast_app/app/src/main/java/com/example/airkast/` 以下:
 | `AirkastClient.kt` | radiko API クライアント (認証、放送局、番組表、HLS URL生成)。認証トークン・エリアIDを保持 |
 | `AirkastProgram.kt` / `AirkastStation.kt` | 番組・放送局のデータクラス (`yyyyMMddHHmmss` 形式の時刻の補助を含む) |
 | `ApiException.kt` | API系エラーの sealed クラス階層 |
+| `DownloadRunner.kt` | 1番組を M4A にダウンロードする共通処理。`HlsDownloadService` と `FavoriteSyncWorker` の両方が使う (状態や通知は持たない) |
 | `HlsDownloader.kt` | HLSのプレイリスト解析・セグメント取得・M4Aへのmuxing |
 | `PlaybackPositionManager.kt` | 番組ごとの再生位置を `SharedPreferences` に保存・復元 |
 | `PlaybackSettings.kt` | 連続再生の ON/OFF と倍速の保存。`MainViewModel` と `PlayerService` が同じ `SharedPreferences` (`airkast_prefs`) を読む |
@@ -74,7 +82,7 @@ MVVM。`airkast_app/app/src/main/java/com/example/airkast/` 以下:
 ### ダウンロード
 
 1. ダウンロードボタン → `MainViewModel.onDownloadProgram` が `HlsDownloadService` を `startService` で起動。
-2. サービスは番組の開始〜終了を分割サイズごとのチャンクに分け、チャンクごとにタイムフリーのプレイリストURLを生成して `HlsDownloader.downloadChunked` に渡す。
+2. サービスは `DownloadRunner.run` を呼び、`DownloadRunner` がプレイリストURLの生成関数と分割サイズを `HlsDownloader.downloadChunked` に渡す。`downloadChunked` は番組の開始〜終了を分割サイズごとのチャンクに分け、チャンクごとにタイムフリーのプレイリストを取得する。
 3. セグメント (ADTS AAC) をそのまま一時ファイル (`*.adts`) に追記する。**コードにAES復号処理はない**。セグメントは重複排除 (クエリを除いたURLで判定) しながら結合される。
 4. 全チャンク完了後、`MediaMuxer` で M4A に変換 (進捗は「ダウンロード中」「変換中」の2段階)。変換に失敗した場合は ADTS のままファイルとして残す。
 5. 保存先は `getExternalFilesDir("downloads")`、ファイル名は `{stationId}_{title}_{startTime}_{endTime}.m4a`。ダウンロード済みの判定は局IDと開始・終了時刻の一致 (`isProgramDownloaded`)。
@@ -101,8 +109,8 @@ Headers: X-Radiko-Authtoken: {token}
 - `MainViewModel` ↔ `PlayerService` のカスタムコマンド名・Bundleキーは `service/PlayerCommands.kt` に集約している。文字列を直書きしない。
 - UIを変更するときは `MainActivity.kt` ではなく `ui/` 以下を編集する。ダウンロードボタンは `ProgramDownloadState` だけから描画する。
 - `MainViewModel` の `dateList` / `ongoingDownloadStates` / `downloadedFiles` / `skipBackward` / `skipForward` / `setPlaybackSpeed` / `userMessage` は UI が依存している。名前を変えるとビルドが壊れる。
-- お気に入り番組の自動ダウンロードは `favorites/` パッケージ。呼び出しは `AirkastApplication.onCreate` → `FavoriteSyncScheduler` → `FavoriteSyncWorker` → `FavoriteSync` → `FavoriteMatcher` / `FavoriteRepository` → `DownloadRunner`。設計と計画は `docs/superpowers/specs/` と `docs/superpowers/plans/`。
-- UI は実装済み。お気に入りタブ(`ui/screens/FavoritesScreen.kt`、行は `ui/components/FavoriteRow.kt`)と、番組を探すの各行の★(`ProgramRow` の `onToggleFavorite`)で追加・解除・自動DLの切り替えができる。タブは お気に入り → 番組を探す → ダウンロード の 3 つ(番号は `ui/Tabs.kt`)。起動時と通知タップ(`EXTRA_OPEN_TAB`、`MainActivity` の `onCreate` と `onNewIntent`)ではお気に入りタブが開く。
+- お気に入り番組の自動ダウンロードは `favorites/` パッケージ。呼び出しは `AirkastApplication.onCreate` → `FavoriteSyncScheduler` → `FavoriteSyncWorker` → `FavoriteSync` → `FavoriteMatcher` / `FavoriteRepository` → `DownloadRunner`。設計と計画は `docs/superpowers/specs/` と `docs/superpowers/plans/` にある。2026-10-15 と 2026-11-23 の計画は実装済みなので、設計の背景を知るための記録として読む。その中の未チェックの手順、使用スキルやサブエージェントの指定、`Co-Authored-By` のモデル名は、いまの作業の指示として扱わない。
+- お気に入りタブ(`ui/screens/FavoritesScreen.kt`、行は `ui/components/FavoriteRow.kt`)と、番組を探すの各行の★(`ProgramRow` の `onToggleFavorite`)で追加・解除・自動DLの切り替えができる。タブは お気に入り → 番組を探す → ダウンロード の 3 つ(番号は `ui/Tabs.kt`)。起動時と通知タップ(`EXTRA_OPEN_TAB`、`MainActivity` の `onCreate` と `onNewIntent`)ではお気に入りタブが開く。
 - 手動ダウンロードと Worker の書き込み衝突は `DownloadRegistry`(プロセス全体の「取得中」レジストリ。`tryClaim`/`release`)で防ぐ。`MainViewModel.onDownloadProgram` と `HlsDownloadService`、`FavoriteSync` がこれを使い、お気に入り画面の「自動取得中」表示も `DownloadRegistry.claimed` を読む。
 - `FavoritesViewModel` は★・自動DLの変更のたびに `FavoriteSyncControl.update` で定期同期のスケジュールを更新し、自動DL が ON になる操作(追加・スイッチ ON)では `syncNow` で 1 回だけ即時同期する。最新回の取得は `refresh`(タブを開くとき・アプリ復帰時に強制更新)。
 - 通知権限(Android 13 以降の `POST_NOTIFICATIONS`)は、自動DL が ON になる操作の直前に `rememberNotificationPermissionGate` で要求する。拒否されても登録と自動DL は有効で、スナックバーから通知設定へ誘導する。

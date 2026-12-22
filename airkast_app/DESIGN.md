@@ -73,7 +73,7 @@ Material 3 Expressive の考え方(大きな角丸、強弱のはっきりした
 |---|---|
 | `AirkastTheme` | ライト/ダーク追従、Dynamic Color 対応、静的フォールバック、Typography/Shapes |
 | `AirkastTopBar` | 画面タイトル + オーバーフロー(ダウンロード設定/ライセンス)。スクロールでトーンが上がる |
-| ナビゲーション | `NavigationBar` 2 項目(番組を探す / ダウンロード)。選択時にアイコンが塗りに切替 |
+| ナビゲーション | `NavigationBar` 3 項目(お気に入り / 番組を探す / ダウンロード)。選択時にアイコンが塗りに切替 |
 | `StationSelector` | 放送局選択のトーナルフィールド(ラベル付きドロップダウン) |
 | `DateSelector` | 横スクロールの日付チップ(曜日・M/d、今日表示、選択中へ自動スクロール) |
 | `TimeFilterChips` | `FilterChip` による時間帯フィルタ |
