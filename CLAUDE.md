@@ -33,7 +33,7 @@ cd airkast_app
 
 ## 機能
 
-- **UI:** Jetpack Compose + Material3。システム設定に追従するライト/ダーク、Android 12+ は Dynamic Color。ナビゲーションは「お気に入り」「番組を探す」「ダウンロード」の3つ。トップバーのメニューからダウンロード分割サイズ設定・ライセンス表示を行う。デザインの方針は [`airkast_app/DESIGN.md`](airkast_app/DESIGN.md)。
+- **UI:** Jetpack Compose + Material3。実物のラジオのように描いた「実機」デザインで、見た目は 1 種類だけ(ライト/ダークや Dynamic Color には追従しない)。ナビゲーションは「お気に入り」「番組を探す」「ダウンロード」の3つ。画面右上のメニューからダウンロード分割サイズ設定・ライセンス表示を行う。デザインの方針は [`airkast_app/DESIGN.md`](airkast_app/DESIGN.md)。
 - **認証・エリア:** 起動時にPC版認証を実行し、IPアドレスからエリアを自動判定する。エリアの手動変更機能は無い。
 - **番組表:** 放送局を選択 → 過去7日間から日付を選択 → 時間帯フィルター (早朝 5-9 / 昼 9-17 / 夜 17-24 / 深夜 24-29)。アプリを開いたまま日付が変わった場合は日付リストを更新する (`MainViewModel.refreshDateIfChanged`)。選択した放送局・時間帯は `SharedPreferences` に保存される。
 - **ダウンロード:** 放送終了済みの番組のみ。`HlsDownloadService` (Foreground Service, `dataSync`) が実行し、通知に進捗を表示。同時実行は最大3件。分割サイズ (15秒 / 60秒(既定) / 5分 / 一括) を選べる。
@@ -49,7 +49,7 @@ MVVM。`airkast_app/app/src/main/java/com/example/airkast/` 以下:
 | パス | 役割 |
 |------|------|
 | `MainActivity.kt` | Activity のみ。`ui/AirkastApp.kt` を表示し、表示中(STARTED)は日付変更の監視 (`watchDateChanges`)・ダウンロード済みファイルの再スキャン・お気に入りの最新回の更新を行う。通知タップなどのタブ指定は `onCreate`(コールドスタート)と `onNewIntent` で受ける |
-| `ui/` | Compose UI。`theme/` (色・文字・形・モーション)、`components/` (ボタン・行・プレイヤー等)、`screens/` (お気に入り・番組を探す・ダウンロード)、`ProgramDownloadState.kt` (ダウンロードボタンの状態) |
+| `ui/` | Compose UI。`theme/` (色・文字・形・モーション)、`components/` (筐体の部品 `Device.kt`、行、選局、プレーヤー、ダイヤル等)、`screens/` (お気に入り・番組を探す・ダウンロード)、`ProgramDownloadState.kt` (ダウンロードボタンの状態)、`PlaybackDial.kt` (ダイヤルと目盛りの計算) |
 | `MainViewModel.kt` | UI状態 (StateFlow) の管理。`AirkastClient`、`HlsDownloadService`、`PlayerService` (MediaController経由) と連携 |
 | `UiState.kt` | `UiState<T>` (Idle/Loading/Success/Error) と `TimeFilter` |
 | `AirkastApplication.kt` | `AirkastClient` と `PlaybackPositionManager` のシングルトン保持、`PlayerService` からのエラー通知用 SharedFlow |

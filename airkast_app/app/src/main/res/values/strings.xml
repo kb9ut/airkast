@@ -30,12 +30,11 @@
     <string name="auth_idle_title">放送局を取得します</string>
     <string name="auth_and_fetch">認証＆放送局取得</string>
     <string name="retry">再試行</string>
+    <string name="loading">読み込み中…</string>
     <string name="program_error">番組表を取得できませんでした</string>
     <string name="no_programs">この時間帯の番組はありません</string>
     <string name="hint_select_station">放送局を選択してください</string>
     <string name="hint_select_date">日付を選択してください</string>
-    <string name="station_label">放送局</string>
-    <string name="station_placeholder">放送局を選択</string>
     <string name="date_today">今日</string>
     <string name="filter_early_morning">早朝 5-9</string>
     <string name="filter_daytime">昼 9-17</string>
@@ -51,6 +50,9 @@
     <string name="state_downloading">ダウンロード中 %1$d%%</string>
     <string name="state_muxing">変換中 %1$d%%</string>
     <string name="state_pending">待機中</string>
+    <string name="state_pending_short">待機</string>
+    <string name="state_muxing_short">変換</string>
+    <string name="percent">%1$d%%</string>
 
     <!-- ダウンロード画面 -->
     <string name="section_ongoing">ダウンロード中</string>
@@ -73,7 +75,14 @@
     <string name="player_position_description">%1$s / %2$s</string>
     <string name="player_skip_back">%1$d秒戻る</string>
     <string name="player_skip_forward">%1$d秒進む</string>
+    <string name="player_skip_seconds">%1$d秒</string>
+    <string name="player_skip_minutes">%1$d分</string>
+    <string name="player_dial_back">戻す</string>
+    <string name="player_dial_forward">送る</string>
+    <string name="player_status_playing">再生中</string>
+    <string name="player_status_paused">一時停止中</string>
     <string name="player_speed">再生速度</string>
+    <string name="player_speed_short">速度</string>
     <string name="player_speed_value">%1$sx</string>
     <string name="player_continuous">連続再生</string>
     <string name="player_on">オン</string>

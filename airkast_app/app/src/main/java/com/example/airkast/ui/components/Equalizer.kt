@@ -10,17 +10,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
-private val RestLevels = floatArrayOf(0.35f, 0.6f, 0.45f)
+private const val SEGMENTS = 6
+
+private val RestLevels = floatArrayOf(0.17f, 0.17f, 0.17f)
 
 /**
- * 再生状態を示す 3 本バー。再生中のみ無限アニメーション(停止中は静止して電力を使わない)。
+ * 再生状態を示す、液晶の 3 本のレベルメーター。再生中のみ無限アニメーション(停止中は静止して電力を使わない)。
  * 装飾なので TalkBack には公開しない(再生状態は再生ボタン側が読み上げる)。
  */
 @Composable
@@ -60,17 +62,20 @@ fun EqualizerBars(
     }
 }
 
+/** 1 本を [SEGMENTS] 段のセグメントに分け、[h1]〜[h3] の高さまで点灯させる。 */
 private fun DrawScope.drawBars(color: Color, h1: Float, h2: Float, h3: Float) {
-    val barWidth = size.width * 0.2f
+    val barWidth = size.width * 0.26f
     val gap = (size.width - barWidth * 3) / 2f
-    val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
-    listOf(h1, h2, h3).forEachIndexed { i, level ->
-        val h = size.height * level
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(i * (barWidth + gap), size.height - h),
-            size = Size(barWidth, h),
-            cornerRadius = radius,
-        )
+    val pitch = size.height / SEGMENTS
+    listOf(h1, h2, h3).forEachIndexed { bar, level ->
+        val lit = (level * SEGMENTS).roundToInt()
+        for (segment in 0 until SEGMENTS) {
+            drawRect(
+                color = color,
+                topLeft = Offset(bar * (barWidth + gap), size.height - pitch * (segment + 1)),
+                size = Size(barWidth, pitch * 0.68f),
+                alpha = if (segment < lit) 1f else 0.14f,
+            )
+        }
     }
 }
