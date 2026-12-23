@@ -1,96 +1,100 @@
 # Airkast Android デザイン設計書
 
-対象: `airkast_app`(Jetpack Compose / Material 3)。radiko タイムフリー番組の「探す → 保存する → 聴く」を最短にする、コンテンツファーストの UI。
+対象: `airkast_app`(Jetpack Compose / Material 3)。コンセプトは **ハイパーリアリティ**。画面の中に、実在しない 1 台のラジオを「実物より実物らしく」置く。操作の道筋は「探す → 保存する → 聴く」のまま変えない。
 
-## 1. 方針(Principles)
+## 1. 方針
 
 | 原則 | 具体 |
 |---|---|
-| コンテンツファースト | 番組タイトルと放送時刻が主役。装飾(ガラス・ブラー・グラデーション・色付きバー)は廃止し、トーン差のあるサーフェスだけで階層を作る。 |
-| システムに従う | ライト/ダークは OS 設定に追従。Android 12+ は Dynamic Color(壁紙由来)、それ以外は下記の静的パレット。 |
-| 状態が一目で分かる | ダウンロードボタンは「未取得 / 待機 / 取得中(進捗) / 変換中 / 取得済み / 失敗」を形・色・アイコンで区別。色だけに頼らない。 |
-| 意味のあるモーション | 位置・サイズの変化はバネ(spatial spring)、色・透明度の変化は減衰バネ(effects spring)。装飾目的のアニメーションはしない。 |
-| 誰でも押せる | タッチターゲット 48dp 以上、本文コントラスト 4.5:1 以上、フォント拡大(〜200%)で崩れない。 |
-| 端から端まで | Edge-to-Edge。システムバー/ジェスチャーバーの inset はコンポーネント側で処理。 |
+| 本物の部品として描く | 塗装・キー・窓枠・ダイヤルは 3D でレンダリングした画像。影や光を絵の具のように足さない。 |
+| 光は 1 つ | 光は左上から当たる。すべての部品の影とハイライトがこれに揃う。ダイヤルを回しても光の当たり方は動かさない。 |
+| 部品は働く | 押せないものをキーの形にしない。目盛り・ランプ・指針は、必ず実際の値を示す。 |
+| 情報は窓の中 | 番組名や時刻などの内容は、すべて表示窓(液晶)に映す。筐体に刷るのは、部品の名前だけ。 |
+| 見た目は 1 種類 | 1 台の機械なので、OS のライト/ダークや壁紙の色(Dynamic Color)には追従しない。 |
+| 誰でも使える | タッチターゲット 48dp 以上、文字のコントラスト 4.5:1 以上、読み上げと文字拡大に対応する。 |
 
-Material 3 Expressive の考え方(大きな角丸、強弱のはっきりした文字、バネの動き、トーンによる階層)を採用するが、採用中の Compose BOM `2025.06.00`(material3 1.3.x)には Expressive 専用 API(`MaterialExpressiveTheme`, `LoadingIndicator`, `ButtonGroup` 等)が無いため、**安定版 API のみで同等の表現**を実装する(依存関係の更新はしない)。
+## 2. 色と材質
 
-## 2. カラーロール
+色は `ui/theme/Color.kt` の `DeviceColors` にまとめる。
 
-静的パレットは「インディゴ(信号/電波)+ テラコッタ(On Air の温かみ)」。Material Theme Builder 相当のトーナルパレットを手で構成し、全ペアのコントラストを計算して検証済み(下記)。
+| 材質 | 色 | 使い所 |
+|---|---|---|
+| 筐体(黒い縮緬塗装) | `Body` `#17181A` + `device_paint` | 全画面の背景。起動直後の下地(`window_background`)も同じ色 |
+| 刻印 | `Silk` `#D9DAD1` | 筐体に刷った文字(画面名、「連続再生」など) |
+| 液晶のバックライト | `LcdGlow` `#DDE4B8` 〜 `LcdEdge` `#B2BD8C` | 表示窓の地。中央が明るく端が暗い |
+| 液晶の文字 | `LcdInk` `#141C0A` / `LcdInkDim` `#2F3B1A` | 主な文字 / 補足。塗りは `LcdFill`、線は `LcdLine` |
+| 象牙色のキー | `IvoryKeyInk` `#1C1B16` | 選択中のキー、再生、スキップ |
+| 黒いキー | `BlackKeyInk` `#E4E5DC` | 選ばれていないキー、速度 |
+| 赤 | `Needle` `#C4200C` / `LampOn` `#FF5530` | 指針と動作ランプだけに使う |
 
-| ロール | Light | Dark | 用途 |
-|---|---|---|---|
-| primary / onPrimary | `#4355B9` / `#FFFFFF` | `#B9C3FF` / `#08218A` | 主操作(再生ボタン、選択中の日付) |
-| primaryContainer / on | `#DDE1FF` / `#00164E` | `#293CA0` / `#DDE1FF` | 取得済み、再生アイコン、強調コンテナ |
-| secondaryContainer / on | `#DFE1F9` / `#171B2C` | `#424659` / `#DFE1F9` | 選択中ナビ、フィルタチップ |
-| tertiary / container | `#8F4C38` / `#FFDBD0` | `#FFB5A0` / `#723523` | 変換中、再生中アクセント |
-| error / container | `#BA1A1A` / `#FFDAD6` | `#FFB4AB` / `#93000A` | 失敗、中止、警告 |
-| surface 系 | `#FBF8FF`(+ container 5 段階) | `#121318`(+ container 5 段階) | 背景〜カード。elevation は影でなく surfaceContainer* の段階で表す |
-| onSurface / onSurfaceVariant | `#1B1B21` / `#45464F` | `#E3E1E9` / `#C6C5D0` | 本文 / 補助テキスト |
-| outline / outlineVariant | `#767680` / `#C6C5D0` | `#90909A` / `#45464F` | 境界(outline は非テキスト 3:1 以上) |
+液晶は単色なので、状態は色ではなく **記号・文字・反転表示** で表す。選択中の日付、区切りの見出し、失敗は反転表示にする。文字のコントラストは、窓のいちばん暗い所でも `LcdInkDim` で 5:1 を超える。
 
-検証結果(WCAG 比、最小値): 本文系ペア Light 4.98 以上 / Dark 7.2 以上。`onSurfaceVariant` on 全 surfaceContainer: Light 7.2 以上 / Dark 7.2 以上。`outline` on `surface`: Light 4.27 / Dark 5.87。Dynamic Color 時はシステムの tonal ルールが同等の比を保証する。
+メニュー・ダイアログ・スナックバーは Material 3 の部品をそのまま使い、固定の配色 `AirkastColorScheme`(黒い樹脂パネル)で描く。
 
-## 3. タイポグラフィ
+## 3. 書体
 
-フォントは端末標準(Roboto / Noto Sans CJK JP)のみ。ネットワーク取得フォントは使わない。強弱は **サイズ差とウェイト差**で付ける(Expressive の「強調」の考え方)。日本語は行間を広め(約 1.5 倍)、見出しは `LineBreak.Heading`、本文は `LineBreak.Paragraph` で禁則・文節折り返しを改善。時刻・進捗など数字は等幅(`tnum`)。
+書体は `ui/theme/Type.kt` で決める。2 書体ともアプリに同梱し、通信では取得しない。
 
-| スタイル | サイズ/行 | ウェイト | 使い所 |
-|---|---|---|---|
-| headlineMedium | 28/36 | Bold | 画面見出し(大きなタイトル) |
-| titleLarge | 22/30 | SemiBold | 空状態/エラーの見出し、ダイアログの値 |
-| titleMedium | 16/24 | SemiBold | 番組タイトル、セクション見出し |
-| titleSmall | 14/20 | SemiBold | ミニプレイヤーのタイトル |
-| bodyLarge/Medium | 16/24, 14/22 | Normal | 説明、出演者 |
-| labelLarge/Medium/Small | 14, 12, 11 | Medium | ボタン、チップ、時刻、メタ情報 |
+| 書体 | 使い所 | スタイル |
+|---|---|---|
+| DotGothic16(`LcdFont`) | 表示窓の中。ドット液晶の文字 | `LcdType`: display 32 / time 20 / title 18 / body 16 / small 14 |
+| Kosugi(`EngravedFont`) | 筐体とキーの刻印、メニュー・ダイアログ | `AirkastTypography`(13sp 以上) |
 
-最小サイズは 11sp。すべて `sp`、レイアウトは `minHeight`/`heightIn` 基準で、フォント拡大時に切れない。
+- どちらも 1 ウェイトだけなので、強弱は大きさで付ける。太字の合成はしない(`FontSynthesis.None`)。
+- 書体を替えるときは `EngravedFont` / `LcdFont` の 1 行を差し替える。
+- ライセンスの全文は `app/src/main/assets/licenses/` に置く(Kosugi は Apache License 2.0、DotGothic16 は SIL Open Font License 1.1)。
 
-## 4. シェイプとエレベーション
+## 4. 部品の画像
 
-シェイプトークン(`MaterialTheme.shapes`): extraSmall 8 / small 12 / medium 16 / large 24 / extraLarge 32 dp。ボタン・チップはピル型(完全な丸)。
+`res/drawable-nodpi/device_*.webp`。Blender でレンダリングし、**1dp = 3px** で書き出している。影は画像の余白に含まれ、部品の大きさの外側にはみ出して描く。
 
-- リストは「グルーブ型」: 同一コンテナ内で項目間 2dp、先頭/末尾は 20dp、中間は 6dp の角丸(`groupedItemShape`)。
-- エレベーションは **トーン差が基本**: 背景 `surface` → カード `surfaceContainerLow/Container` → 浮遊要素(ミニプレイヤー) `surfaceContainerHigh`。影は浮遊するミニプレイヤーだけ 6dp。ガラス/ブラー/アルファ重ねは使わない。
-
-## 5. スペーシング
-
-4dp グリッド: 4 / 8 / 12 / 16 / 24 / 32。画面左右マージン 16dp、カード内余白 16dp、リスト項目の最小高さ 72dp。タッチターゲットは全アイコンボタン・チップ・行で 48dp 以上。
-
-## 6. モーション
-
-- `spatialSpring`(減衰比 0.8, stiffness 380): サイズ、位置、スケール、プレイヤー展開。
-- `effectsSpring`(減衰比 1.0, stiffness 1600): 色、透明度、進捗値。
-- 押下: 対象を 0.96 倍へバネで縮め、離すと戻る(`pressScale`)+ リップル。
-- 状態遷移: ダウンロードボタンは `AnimatedContent` でアイコンが拡縮クロスフェード。取得済みはバネで「ポン」と現れる。再生/一時停止アイコンもクロスフェード。
-- 画面切替: タブ方向に応じた水平スライド + フェード。ミニプレイヤー ⇄ 展開表示は `expandVertically` / `shrinkVertically`(spatial spring)。再生中はイコライザー風の 3 本バーのみ無限アニメーション。
-- Compose の標準挙動により、システムの「アニメーション削除」設定(`animator_duration_scale = 0`)に従う。
-
-## 7. コンポーネント一覧
-
-| コンポーネント | 概要 |
+| 画像 | 描き方 |
 |---|---|
-| `AirkastTheme` | ライト/ダーク追従、Dynamic Color 対応、静的フォールバック、Typography/Shapes |
-| `AirkastTopBar` | 画面タイトル + オーバーフロー(ダウンロード設定/ライセンス)。スクロールでトーンが上がる |
-| ナビゲーション | `NavigationBar` 3 項目(お気に入り / 番組を探す / ダウンロード)。選択時にアイコンが塗りに切替 |
-| `StationSelector` | 放送局選択のトーナルフィールド(ラベル付きドロップダウン) |
-| `DateSelector` | 横スクロールの日付チップ(曜日・M/d、今日表示、選択中へ自動スクロール) |
-| `TimeFilterChips` | `FilterChip` による時間帯フィルタ |
-| `ProgramRow` | 時刻(左)/ タイトル + 出演者 / ダウンロードボタン。グルーブ型リスト |
-| `DownloadButton` | 状態(`ProgramDownloadState`)のみから描画: 未取得 / 待機 / 取得中(円形進捗) / 変換中 / 取得済み / 失敗(再試行) |
-| `DownloadProgressCard` | ダウンロード画面の進行中カード(ステータス文、線形進捗、中止) |
-| `DownloadedFileRow` | 再生アイコン + タイトル + 局/日時 + 削除 |
-| `MiniPlayer` | 浮遊カード。タップで展開。タイトル、イコライザー、再生/一時停止、細い進捗線 |
-| `ExpandedPlayer` | シークバー、時間、再生/一時停止(大)、再生速度、スキップ(戻し 60/30/15 秒・送り 60秒/2分/3分 を 2 つのピル状グループに分け、各ボタン 48dp 以上) |
-| `StateMessage` | 空/エラー/認証の状態表示(アイコン + 見出し + 説明 + アクション) |
-| ダイアログ | ダウンロード設定(M3 既定の `surfaceContainerHigh`、選択行は 48dp 以上のラジオ行) |
-| ランチャーアイコン | 新パレットのインディゴ背景 + 白の「A」+ 電波アーク。Android 13 のテーマアイコン(monochrome)対応 |
+| `device_paint` | 継ぎ目のない 240dp のタイル(`Modifier.devicePaint`) |
+| `device_bezel` | 9 分割で伸ばす。四隅 28dp、余白 10dp、枠の太さ 6dp(`LcdWindow`) |
+| `device_key_{ivory,black}_{up,down}` | 9 分割で伸ばす。四隅 24dp、余白 8dp(`DeviceKey`) |
+| `device_switch_track` / `_knob` | 実寸。つまみだけを動かす(`DeviceSwitch`) |
+| `device_dial_0`〜`3` / `_dimple` | 300dp。縁の刻み 1 つ分(2.4 度)を 4 コマに分けたもの(`JogDial`) |
+
+ダイヤルは画像を回転させない。向きに合うコマを選び、指のくぼみの位置を動かして、光を止めたまま回って見せる。
+
+## 5. 余白と大きさ
+
+4dp グリッド(`Spacing`): 4 / 8 / 12 / 16 / 24 / 32。筐体の左右の余白は 18dp(`BodyMargin`)。番組の行は 76dp 以上、キーは 52dp 以上。
+
+## 6. 動き
+
+- `AirkastMotion.spatial`(バネ): 位置と大きさ。スイッチのつまみ、プレーヤーの開閉。
+- `AirkastMotion.effects`(行き過ぎないバネ): 透明度と進捗。
+- キーは押すと沈んだ画像に替わり、文字も 1dp 下がる。リップルは使わない。タブと時間帯のキーは、選ぶと沈んだままになる。
+- 再生中は、ダイヤルが 60 秒で 1 回転する速さで回り、ミニプレーヤーのレベルメーターが動く。ほかに勝手に動くものは置かない。
+
+## 7. 画面と部品
+
+| 部品 | 概要 |
+|---|---|
+| `MainApp` | 塗装した筐体に、画面名、表示窓、ミニプレーヤー、タブのキー 3 つ(お気に入り / 番組を探す / ダウンロード)を並べる |
+| `StationScale` | 選局の目盛り。局名の板を左右に送り、中央の赤い指針に合わせて選ぶ。タップでも選べる |
+| `DateRow` / `TimeFilterKeys` | 過去 7 日間の日付 / 時間帯のキー 4 つ |
+| `ProgramRow` | 時刻、番組名と出演者、★、ダウンロードボタン。取得中は行の地が左から塗られる |
+| `DownloadButton` | `ProgramDownloadState` だけから描画。矢印 / 待機 / 百分率 / チェック / 反転した再試行 |
+| `FavoriteProgramRow` | 番組名、局名、最新回、自動DL のスイッチ、★(解除)、再生またはダウンロード |
+| `DownloadProgressRow` / `DownloadedFileRow` | 進行中(中止つき)/ 保存済み(行全体で再生、削除) |
+| `MiniPlayer` | レベルメーター、番組名、再生位置。窓をタップすると全画面。右のキーで再生/一時停止 |
+| `FullPlayer` | 番組の窓、ダイヤル、スキップのキー 6 つ、速度のキー、連続再生のスイッチ |
+| `PositionScale` | 再生位置の目盛り(分)と赤い指針。タップかドラッグで選ぶ |
+| `JogDial` | 1 回転 60 秒の秒送り。5 秒ごとに振動を返し、指を離したときに 1 回だけシークする。中央が再生/一時停止 |
+| `StateMessage` / `LoadingMessage` | 空・エラー・読み込み中(表示窓の中) |
+
+横向きでは、番組を探すとプレーヤーを左右 2 列に、ミニプレーヤーとタブのキーを 1 段に並べる。
+
+ランチャーアイコンは以前の配色(インディゴ)のまま。
 
 ## 8. アクセシビリティ
 
-- すべてのアイコンボタンに `contentDescription`(番組名入り: 「<番組名>をダウンロード」)。装飾アイコンは `null`。
-- 進捗は `stateDescription` と `ProgressBarRangeInfo` で読み上げ。選択状態は `selected` / `Role` を付与。
-- 色だけに依存しない(アイコン形状とテキストでも状態を表す)。
-- フォント 200% でも日付チップ・フィルタは横スクロールで逃がし、行は 2 行まで折り返し。
-- 文字列は `strings.xml` に集約。
+- 記号だけのボタンには `contentDescription`(番組名入り: 「<番組名>をダウンロード」)を付け、飾りは読み上げない。
+- `PositionScale` はスライダーとして読み上げ、値の変更も受け付ける。ダイヤルは指で回す操作しかないため読み上げず、同じ操作を目盛りとスキップのキーで行えるようにする。
+- 選択状態は `selected` / `Role`、スイッチは `Role.Switch`、進捗は `ProgressBarRangeInfo` で伝える。
+- 画像の部品にも、キーボードで選んだときの枠(液晶の色、2dp)を出す。
+- 文字を拡大すると、窓の行は高さが伸び、日付は横に送れる。キーの文字は大きさが限られるので、入る大きさまで縮める。
+- 文字列は `strings.xml` に集約する。

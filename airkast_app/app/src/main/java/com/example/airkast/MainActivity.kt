@@ -1,8 +1,10 @@
 package com.example.airkast
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -35,8 +37,9 @@ class MainActivity : ComponentActivity() {
     private var openTabRequest by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Edge-to-Edge。システムバーのアイコン色は OS のライト/ダークに自動で合わせる
-        enableEdgeToEdge()
+        // Edge-to-Edge。筐体はいつも暗いので、システムバーのアイコンは明るい色に固定する
+        val darkBar = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = darkBar, navigationBarStyle = darkBar)
         super.onCreate(savedInstanceState)
         // 画面回転などの再生成では、すでに表示中のタブを維持するため extra を読み直さない
         if (savedInstanceState == null) openTabRequest = intent.getStringExtra(EXTRA_OPEN_TAB)

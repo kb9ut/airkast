@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ウィンドウ背景(スプラッシュ/起動直後の下地)。Compose 側の surface と同値 -->
-    <color name="window_background">#FFFBF8FF</color>
+    <!-- ウィンドウ背景(スプラッシュ/起動直後の下地)。筐体の色(DeviceColors.Body)と同値 -->
+    <color name="window_background">#FF17181A</color>
     <!-- ランチャーアイコン -->
     <color name="ic_launcher_background">#FF3445A6</color>
 </resources>
