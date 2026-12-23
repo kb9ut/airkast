@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ テーマアイコン用(単色)。形状は ic_launcher_foreground と同一 -->
+<!-- Android 13+ テーマアイコン用(単色)。ic_launcher_foreground のダイヤルを影絵にしたもの -->
 <vector
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -7,45 +7,20 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- ダイヤルの面。右上に目印の切り欠き -->
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.92"
-        android:scaleY="0.92">
-
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M35,76 L54,33 L73,76"
-            android:strokeColor="#FF000000"
-            android:strokeWidth="8"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M42,61 L66,61"
-            android:strokeColor="#FF000000"
-            android:strokeWidth="5.5"
-            android:strokeLineCap="round" />
+        android:rotation="45">
         <path
             android:fillColor="#FF000000"
-            android:pathData="M54,31m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M61,30 A5,5 0 0,1 61,38"
-            android:strokeColor="#FF000000"
-            android:strokeWidth="2.8"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M64,27 A8,8 0 0,1 64,41"
-            android:strokeColor="#FF000000"
-            android:strokeWidth="2.4"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M67,24 A11,11 0 0,1 67,44"
-            android:strokeColor="#FF000000"
-            android:strokeWidth="2.0"
-            android:strokeLineCap="round" />
+            android:fillType="evenOdd"
+            android:pathData="M54,27a27,27 0,1 1,0 54a27,27 0,1 1,0 -54z M54,40a14,14 0,1 0,0 28a14,14 0,1 0,0 -28z M52.3,31.5v4.5a1.7,1.7 0,0 0,3.4 0v-4.5a1.7,1.7 0,0 0,-3.4 0z" />
     </group>
+
+    <!-- 中央のボタン。再生マークを抜く -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,43a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z M50.7,48.8v10.4l8.9,-5.2z" />
 </vector>
